@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Project.Items.ItemDefinition
   itemName: Wolf Fang
   description: Placeholder drop of the Wolf. Final item to be defined.
-  icon: {fileID: -1582979742, guid: 287e2daed8778f44d940a3c78a40551c, type: 3}
+  icon: {fileID: 21300000, guid: 4a58a0fbb40bcac4f9a52dc99f5e5b8a, type: 3}
+  dropIconCategory: 0
   isStackable: 1
   maxStackSize: 99
   itemType: 1
@@ -31,7 +32,12 @@ MonoBehaviour:
   weight: 0.1
   canBeOffHand: 0
   weaponType: 0
+  weaponSubtype: 0
   attackRange: 1.5
+  weaponAttack: 0
+  weaponMagicAttack: 0
+  weaponMagicDefense: 0
+  attackSpeedMultiplier: 1
   buyPrice: 30
   sellPrice: 5
   consumableEffectType: 0
@@ -39,3 +45,7 @@ MonoBehaviour:
   manaRestore: 0
   effectDurationSeconds: 1
   tickIntervalSeconds: 1
+  curesPoison: 0
+  equippedModel: {fileID: 0}
+  equippedModelFemale: {fileID: 0}
+  hidesHair: 0

@@ -76,7 +76,10 @@ namespace Project.Items
 
         /// <summary>
         /// Attempts to add this pickup's item to the given inventory,
-        /// destroying this pickup on success. The caller is responsible for
+        /// destroying this pickup on success. The operation is all-or-nothing:
+        /// the inventory is left untouched unless the full quantity fits, so a
+        /// partial add can never leave the pickup in the world with its full
+        /// quantity (duplicating items). The caller is responsible for
         /// range checking before calling this. Publishes a
         /// <see cref="PlayerFeedbackChannel"/> message on failure (in
         /// practice, always the carried-weight cap) so the attempt doesn't
@@ -86,12 +89,13 @@ namespace Project.Items
         /// <returns>True if the item was fully added and the pickup was collected.</returns>
         public bool TryCollect(PlayerInventory inventory)
         {
-            if (!inventory.Items.TryAddItem(item, quantity))
+            if (inventory.Items.GetAddableQuantity(item, quantity) < quantity)
             {
                 PlayerFeedbackChannel.Publish($"Maximum weight reached: couldn't pick up {item.ItemName}.");
                 return false;
             }
 
+            inventory.Items.TryAddItem(item, quantity);
             IsCollected = true;
             Destroy(gameObject);
             return true;

@@ -15,7 +15,7 @@ MonoBehaviour:
   skillName: Cure
   description: "Removes the caster's negative status effects. Currently applies to
     the caster only \u2014 party support isn't implemented yet."
-  icon: {fileID: 21300000, guid: cfb32cd63757e564291915c88215c4ca, type: 3}
+  icon: {fileID: 21300000, guid: dc7834d05d941d24db309768c1b72021, type: 3}
   allowedClasses: 03000000
   effectType: 7
   targetType: 1
@@ -60,6 +60,7 @@ MonoBehaviour:
   passiveHitBonusPerLevel: 0
   passiveRangeBonusPerLevel: 0
   passiveFleeBonusPerLevel: 0
+  passiveDoubleAttackChancePerLevel: 0
   passiveWeightLimitBonusPerLevel: 0
   passiveRaceDamageBonusPerLevel: 0
   passiveRaceDefenseBonusPerLevel: 0
@@ -110,6 +111,7 @@ MonoBehaviour:
   weaponGlowVfxPrefab: {fileID: 0}
   impactVfxAuthoredHeight: 0
   usesAttackAnimation: 0
+  playsDead: 0
   impactDelaySeconds: 0
   zonePrefab: {fileID: 0}
   zoneDurationSeconds: 15
