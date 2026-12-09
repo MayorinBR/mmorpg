@@ -8,18 +8,19 @@ namespace City2.Editor
     /// <summary>
     /// Makes the cloth-like parts of the City2 models (banners, awnings, canopies) visible from both sides.
     /// The mesh itself receives a reversed copy of each cloth triangle, and the material has back-face culling disabled.
+    /// Banners remapped to the textured city flag material also get flag UVs and lose their gold emblems.
     /// </summary>
     public sealed class City2ClothMaterialPostprocessor : AssetPostprocessor
     {
         private const string ModelFolder = "Assets/Models/Cities/City2";
         private const string CullProperty = "_Cull";
-        private static readonly string[] ClothPrefixes = { "Banner", "Awning", "Canopy" };
+        private static readonly string[] ClothPrefixes = { "Banner", "Awning", "Canopy", City2FlagProjector.FlagMaterialPrefix };
 
         /// <summary>Changing this value makes Unity reimport every model handled by this postprocessor.</summary>
         /// <returns>The postprocessor version.</returns>
         public override uint GetVersion()
         {
-            return 3;
+            return 6;
         }
 
         /// <summary>Reimports every City2 model, forcing the cloth fix to run again.</summary>
@@ -58,6 +59,7 @@ namespace City2.Editor
                 var renderer = filter.GetComponent<MeshRenderer>();
                 if (renderer != null && filter.sharedMesh != null)
                 {
+                    City2FlagProjector.Apply(filter.sharedMesh, renderer.sharedMaterials);
                     DuplicateClothBackFaces(filter.sharedMesh, renderer.sharedMaterials);
                 }
             }

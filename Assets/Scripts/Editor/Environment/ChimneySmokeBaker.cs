@@ -64,18 +64,35 @@ namespace Project.EditorTools
         }
 
         /// <summary>
-        /// Adds the emitters and the controller to one prefab.
+        /// Adds emitters at chimney tops found by the caller, for buildings whose chimneys have no City4 cap.
+        /// </summary>
+        /// <param name="path">Asset path of the prefab.</param>
+        /// <param name="tops">Chimney top centres in the local space of the prefab root.</param>
+        /// <returns>The number of emitters created; 0 when the prefab already has smoke.</returns>
+        public static int BakePrefab(string path, IReadOnlyList<Vector3> tops)
+        {
+            EnsureEffectsFolder();
+            var created = BakePrefab(path, tops, LoadOrCreateProfile(), LoadOrCreateMaterial());
+            AssetDatabase.SaveAssets();
+            return created;
+        }
+
+        /// <summary>
+        /// Adds the emitters and the controller to one prefab, finding the chimneys by their City4 cap.
         /// </summary>
         private static int BakePrefab(string path, ChimneySmokeProfile profile, Material material)
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            if (asset.GetComponent<ChimneySmoke>() != null)
-            {
-                return 0;
-            }
+            return asset.GetComponent<ChimneySmoke>() != null ? 0 : BakePrefab(path, FindChimneyTops(asset), profile, material);
+        }
 
-            var tops = FindChimneyTops(asset);
-            if (tops.Count == 0)
+        /// <summary>
+        /// Adds one emitter per chimney top and the controller to one prefab.
+        /// </summary>
+        private static int BakePrefab(string path, IReadOnlyList<Vector3> tops, ChimneySmokeProfile profile, Material material)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (tops.Count == 0 || asset.GetComponent<ChimneySmoke>() != null)
             {
                 return 0;
             }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Project.Maps;
 using Project.CameraSystem;
@@ -19,22 +20,48 @@ namespace Project.UI
     /// <see cref="WorldMapWindowUI"/>, which is the toggleable, non-rotating full-map grid. The picture is reloaded on
     /// every <see cref="CurrentMapTracker.MapChanged"/>, since a map change fully reloads the scene (see
     /// <c>MapTransitionService</c>).
+    /// The view zooms through <see cref="zoomLevels"/> with the mouse wheel while the pointer is over the minimap,
+    /// or with the zoom buttons. A level of 1 is the closest view; a level of 2 shows twice as much of the map.
     /// </summary>
-    public class MinimapUI : MonoBehaviour
+    public class MinimapUI : MonoBehaviour, IScrollHandler
     {
         [SerializeField] private Transform player;
         [SerializeField] private RectTransform mapContent;
         [SerializeField] private RawImage mapImage;
+        [Tooltip("Pixels per world unit at zoom level 1, the closest view.")]
         [SerializeField] private float worldUnitsToPixels = 10f;
 
         [SerializeField] private float warpIconSize = 12f;
 
-        private readonly List<GameObject> warpIcons = new();
+        [Tooltip("How much of the map each zoom step shows, from the closest view to the widest. 2 shows twice the area width of 1.")]
+        [SerializeField] private float[] zoomLevels = { 1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4f, 4.5f, 5f };
+        [SerializeField] private Button zoomInButton;
+        [SerializeField] private Button zoomOutButton;
+
+        private readonly List<WarpIcon> warpIcons = new();
         private MapDefinition map;
         private bool hasPicture;
+        private int zoomIndex;
+
+        private readonly struct WarpIcon
+        {
+            public WarpIcon(RectTransform rect, Vector3 worldPosition)
+            {
+                Rect = rect;
+                WorldPosition = worldPosition;
+            }
+
+            public RectTransform Rect { get; }
+            public Vector3 WorldPosition { get; }
+        }
+
+        private float PixelsPerWorldUnit => worldUnitsToPixels / zoomLevels[zoomIndex];
 
         private void Start()
         {
+            zoomInButton?.onClick.AddListener(ZoomIn);
+            zoomOutButton?.onClick.AddListener(ZoomOut);
+            RefreshZoomButtons();
             ApplyMap(CurrentMapTracker.Current);
             CurrentMapTracker.MapChanged += ApplyMap;
         }
@@ -42,6 +69,71 @@ namespace Project.UI
         private void OnDestroy()
         {
             CurrentMapTracker.MapChanged -= ApplyMap;
+            zoomInButton?.onClick.RemoveListener(ZoomIn);
+            zoomOutButton?.onClick.RemoveListener(ZoomOut);
+        }
+
+        private void OnValidate()
+        {
+            if (zoomLevels == null || zoomLevels.Length == 0)
+            {
+                zoomLevels = new[] { 1f };
+            }
+        }
+
+        /// <summary>
+        /// Zooms in when the wheel scrolls up and out when it scrolls down, while the pointer is over the minimap.
+        /// </summary>
+        /// <param name="eventData">The scroll event, whose vertical delta gives the direction.</param>
+        public void OnScroll(PointerEventData eventData)
+        {
+            if (eventData.scrollDelta.y > 0f)
+            {
+                ZoomIn();
+            }
+            else if (eventData.scrollDelta.y < 0f)
+            {
+                ZoomOut();
+            }
+        }
+
+        /// <summary>Moves one zoom level closer, down to the first entry of <see cref="zoomLevels"/>.</summary>
+        public void ZoomIn()
+        {
+            SetZoomIndex(zoomIndex - 1);
+        }
+
+        /// <summary>Moves one zoom level wider, up to the last entry of <see cref="zoomLevels"/>.</summary>
+        public void ZoomOut()
+        {
+            SetZoomIndex(zoomIndex + 1);
+        }
+
+        private void SetZoomIndex(int index)
+        {
+            index = Mathf.Clamp(index, 0, zoomLevels.Length - 1);
+
+            if (index == zoomIndex)
+            {
+                return;
+            }
+
+            zoomIndex = index;
+            RefreshZoomButtons();
+            LayOutPicture();
+        }
+
+        private void RefreshZoomButtons()
+        {
+            if (zoomInButton != null)
+            {
+                zoomInButton.interactable = zoomIndex > 0;
+            }
+
+            if (zoomOutButton != null)
+            {
+                zoomOutButton.interactable = zoomIndex < zoomLevels.Length - 1;
+            }
         }
 
         /// <summary>
@@ -57,20 +149,38 @@ namespace Project.UI
             if (hasPicture)
             {
                 mapImage.texture = map.Thumbnail.texture;
-                mapImage.rectTransform.sizeDelta = Vector2.one * (map.ThumbnailSideLength * worldUnitsToPixels);
             }
 
             PlaceWarpIcons();
+            LayOutPicture();
         }
 
         /// <summary>
-        /// Replaces the warp icons with one per warp marker in the loaded scene, positioned on the picture.
+        /// Sizes the picture and places the warp icons for the current zoom level.
+        /// </summary>
+        private void LayOutPicture()
+        {
+            if (!hasPicture)
+            {
+                return;
+            }
+
+            mapImage.rectTransform.sizeDelta = Vector2.one * (map.ThumbnailSideLength * PixelsPerWorldUnit);
+
+            foreach (var icon in warpIcons)
+            {
+                icon.Rect.anchoredPosition = new Vector2(icon.WorldPosition.x - map.ThumbnailCenter.x, icon.WorldPosition.z - map.ThumbnailCenter.y) * PixelsPerWorldUnit;
+            }
+        }
+
+        /// <summary>
+        /// Replaces the warp icons with one per warp marker in the loaded scene. <see cref="LayOutPicture"/> positions them.
         /// </summary>
         private void PlaceWarpIcons()
         {
             foreach (var icon in warpIcons)
             {
-                Destroy(icon);
+                Destroy(icon.Rect.gameObject);
             }
 
             warpIcons.Clear();
@@ -95,9 +205,7 @@ namespace Project.UI
 
                 var rect = image.rectTransform;
                 rect.sizeDelta = Vector2.one * warpIconSize;
-                var position = source.transform.position;
-                rect.anchoredPosition = new Vector2(position.x - map.ThumbnailCenter.x, position.z - map.ThumbnailCenter.y) * worldUnitsToPixels;
-                warpIcons.Add(icon);
+                warpIcons.Add(new WarpIcon(rect, source.transform.position));
             }
         }
 
@@ -123,7 +231,7 @@ namespace Project.UI
             }
 
             var offset = new Vector2(player.position.x - map.ThumbnailCenter.x, player.position.z - map.ThumbnailCenter.y);
-            mapImage.rectTransform.anchoredPosition = -offset * worldUnitsToPixels;
+            mapImage.rectTransform.anchoredPosition = -offset * PixelsPerWorldUnit;
         }
     }
 }
