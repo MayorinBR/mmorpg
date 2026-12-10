@@ -329,8 +329,11 @@ namespace Project.UI
         /// <param name="trial">The trial being turned in.</param>
         private void ConfirmClass(ClassTrial trial)
         {
-            questManager.TurnInQuest(trial.Quest);
-            classController.TryEvolve(trial.TargetClass);
+            if (questManager.TurnInQuest(trial.Quest))
+            {
+                classController.TryEvolve(trial.TargetClass);
+            }
+
             Close();
         }
 

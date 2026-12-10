@@ -59,9 +59,24 @@ namespace Project.Quests
         public bool IsCompleted(QuestDefinition quest) => completedQuests.Contains(quest);
 
         /// <summary>
+        /// Gets whether a quest can be accepted with the player's current progress.
+        /// The level check is skipped when no <see cref="PlayerExperience"/> is assigned.
+        /// </summary>
+        /// <param name="quest">The quest to check.</param>
+        /// <returns>The availability, with the reason when the quest is locked.</returns>
+        public QuestAvailability GetAvailability(QuestDefinition quest)
+        {
+            var prerequisite = quest.PrerequisiteQuest;
+            var level = playerExperience != null ? playerExperience.CurrentLevel : quest.MinimumBaseLevel;
+
+            return QuestAvailabilityRules.Evaluate(prerequisite == null || IsCompleted(prerequisite), quest.MinimumBaseLevel, level);
+        }
+
+        /// <summary>
         /// Accepts a quest, starting progress tracking for each of its
         /// requirements. Does nothing if <paramref name="quest"/> is null or
-        /// already accepted or completed. If the quest grants an item on
+        /// already accepted or completed, and refuses it while its prerequisite
+        /// quest or minimum base level is not met. If the quest grants an item on
         /// accept (see <see cref="QuestDefinition.GrantItemOnAccept"/>) and
         /// the player's inventory has no room for it, the quest is refused
         /// instead — the player can talk to the NPC again once they've made
@@ -72,6 +87,16 @@ namespace Project.Quests
         {
             if (quest == null || IsActive(quest) || IsCompleted(quest))
             {
+                return;
+            }
+
+            var availability = GetAvailability(quest);
+
+            if (availability != QuestAvailability.Available)
+            {
+                PlayerFeedbackChannel.Publish(availability == QuestAvailability.PrerequisiteMissing
+                    ? $"Complete \"{quest.PrerequisiteQuest.Title}\" first."
+                    : $"Requires base level {quest.MinimumBaseLevel}.");
                 return;
             }
 
@@ -239,7 +264,9 @@ namespace Project.Quests
         /// <summary>
         /// Turns in a quest whose objectives are met, granting its reward and
         /// moving it to the completed list. Called when the player picks the
-        /// turn-in option in the NPC's dialogue.
+        /// turn-in option in the NPC's dialogue. The turn-in is all or nothing:
+        /// if the reward item does not fit in the inventory, nothing is paid and
+        /// the quest stays ready, so the player can make space and try again.
         /// </summary>
         /// <param name="quest">The quest to turn in.</param>
         /// <returns>True if the quest was ready and has been turned in.</returns>
@@ -252,8 +279,25 @@ namespace Project.Quests
                 return false;
             }
 
+            if (!CanFitRewardItem(quest))
+            {
+                PlayerFeedbackChannel.Publish($"Not enough room to carry {quest.RewardItem.ItemName}. Make space and turn in again.");
+                return false;
+            }
+
             TurnIn(active);
             return true;
+        }
+
+        /// <summary>Gets whether the quest's reward item, if it has one, fits in the player's inventory.</summary>
+        /// <param name="quest">The quest being turned in.</param>
+        private bool CanFitRewardItem(QuestDefinition quest)
+        {
+            var item = quest.RewardItem;
+
+            return item == null
+                || playerInventory == null
+                || playerInventory.Items.GetAddableQuantity(item, quest.RewardItemQuantity) >= quest.RewardItemQuantity;
         }
 
         /// <summary>Grants the reward of a quest whose objectives are met and moves it to the completed list.</summary>

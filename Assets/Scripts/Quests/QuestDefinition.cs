@@ -31,6 +31,12 @@ namespace Project.Quests
         [Tooltip("Name of the NPC the quest log tells the player to report to. Only used when Turn In Dialogue is set.")]
         [SerializeField] private string turnInNpcName;
 
+        [Tooltip("Optional. A quest that must be completed before this one can be accepted.")]
+        [SerializeField] private QuestDefinition prerequisiteQuest;
+
+        [Tooltip("The Base Level the player needs to accept this quest.")]
+        [SerializeField, Min(1)] private int minimumBaseLevel = 1;
+
         /// <summary>Gets the quest's display title, shown in the quest log and dialogue.</summary>
         public string Title => title;
 
@@ -72,5 +78,11 @@ namespace Project.Quests
 
         /// <summary>Gets the display name of the turn-in NPC, with a generic fallback when none is authored.</summary>
         public string TurnInNpcName => string.IsNullOrWhiteSpace(turnInNpcName) ? "the quest giver" : turnInNpcName;
+
+        /// <summary>Gets the quest that must be completed before this one can be accepted, or null for none.</summary>
+        public QuestDefinition PrerequisiteQuest => prerequisiteQuest;
+
+        /// <summary>Gets the Base Level the player needs to accept this quest.</summary>
+        public int MinimumBaseLevel => minimumBaseLevel;
     }
 }
